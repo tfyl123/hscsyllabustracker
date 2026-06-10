@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <title>SyllabusTracker</title>
+    <meta name="description" content="এইচএসসি সিলেবাস ট্র্যাকার। HSC 2026 ব্যাচের জন্য সিলেবাস ট্র্যাকিং, লিডারবোর্ড এবং স্টাডি কমিউনিটি। Track your HSC syllabus progress easily.">
+    <meta name="keywords" content="SyllabusTracker, HSC tracker, HSC syllabus, HSC 2026, Bangladesh study tracker, HSC leaderboard, Study planner BD">
+    <meta name="author" content="তোফায়েল TRT drime DMC">
+    <meta name="robots" content="index, follow">
+    <meta property="og:title" content="SyllabusTracker">
+    <meta property="og:description" content="আপনার এইচএসসি সিলেবাসের অগ্রগতি সহজে ট্র্যাক করুন এবং অন্য শিক্ষার্থীদের সাথে স্টাডি টিপস শেয়ার করুন।">
+    <meta property="og:type" content="website">
+
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;600;700&family=Exo+2:wght@400;600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <style>
+    /* ── TOKENS ── */
+    :root {
+        --primary:      #2563eb;
+        --primary-dark: #1e40af;
+        --primary-lt:   #3b82f6;
+        --success:      #059669;
+        --danger:       #dc2626;
+        --warning:      #d97706;
+        --gold:         #b45309;
+        --text:         #111827;
+        --muted:        #6b7280;
+        --soft:         #9ca3af;
+        --ink:          #1e40af;
+        --div:          rgba(0,0,0,0.08);
+        --surface:      rgba(255,255,255,0.55);
+    }
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+    /* ── BODY + STUDY BG IMAGE ── */
+    body {
+        font-family:'Hind Siliguri','Exo 2',sans-serif;
+        color:var(--text);
+        line-height:1.65;
+        min-height:100vh;
+        /* study photo + soft white wash */
+        background:
+            linear-gradient(rgba(255,252,248,.87), rgba(255,252,248,.87)),
+            url('https://images.unsplash.com/photo-1481627834876-b7833e8f5570?auto=format&fit=crop&w=1920&q=80')
+            center/cover fixed;
+    }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar{width:4px}
+    ::-webkit-scrollbar-track{background:transparent}
+    ::-webkit-scrollbar-thumb{background:rgba(0,0,0,.12);border-radius:99px}
+
+    /* ── STICKY HEADER ── */
+    header {
+        position:sticky; top:0; z-index:200;
+        background:rgba(255,255,255,.72);
+        backdrop-filter:blur(22px);
+        -webkit-backdrop-filter:blur(22px);
+        border-bottom:1px solid rgba(0,0,0,.07);
+        padding:12px 28px;
+        display:flex; justify-content:space-between; align-items:center;
+    }
+    .header-profile {
+        display:flex; align-items:center; gap:12px;
+        cursor:pointer; padding:7px 13px; border-radius:10px;
+        border:1px solid transparent; transition:all .2s;
+    }
+    .header-profile:hover { background:rgba(0,0,0,.04); border-color:rgba(0,0,0,.08); }
+    .header-profile img {
+        width:42px; height:42px; border-radius:50%;
+        border:2px solid rgba(37,99,235,.3);
+        object-fit:cover; background:#e5e7eb;
+    }
+    .header-profile h2 {
+        font-family:'Exo 2',sans-serif;
+        font-size:1rem; font-weight:700; margin:0;
+        color:var(--text);
+    }
+    .header-title {
+        font-family:'Rajdhani',sans-serif;
+        font-size:1.35rem; font-weight:700;
+        letter-spacing:2.5px; text-transform:uppercase;
+        color:var(--primary);
+    }
+
+    /* ── LAYOUT ── */
+    .container { max-width:1280px; margin:0 auto; padding:32px 20px; }
+    .dashboard-grid { display:grid; grid-template-columns:2fr 1fr; gap:44px; }
+    @media(max-width:900px){ .dashboard-grid{grid-template-columns:1fr} }
+
+    /* ── CARDS → invisible ── */
+    .card {
+        background:transparent !important;
+        border:none !important;
+        box-shadow:none !important;
+        backdrop-filter:none !important;
+        -webkit-backdrop-filter:none !important;
+        border-radius:0 !important;
+        padding:0 !important;
+        margin-bottom:36px !important;
+        overflow:visible !important;
+    }
+    .card::before { display:none !important; }
+
+    /* ── SECTION TITLES (line-rule style) ── */
+    h3.section-title {
+        font-family:'Rajdhani',sans-serif;
+        font-size:.72rem; font-weight:700;
+        letter-spacing:2px; text-transform:uppercase;
+        color:var(--muted); margin-bottom:18px;
+        display:flex; align-items:center; gap:10px;
+    }
+    h3.section-title i { color:var(--primary); font-size:.75rem; }
+    h3.section-title::after {
+        content:''; flex:1; height:1px; background:var(--div);
+    }
+
+    /* ── GLOBAL PROGRESS ── */
+    #global-perc-text {
+        font-family:'Exo 2',sans-serif !important;
+        font-size:32px !important;
+        font-weight:900 !important;
+        color:var(--primary) !important;
+    }
+    .progress-container {
+        background:rgba(0,0,0,.07);
+        height:7px; border-radius:99px; overflow:hidden;
+        margin-top:10px;
+    }
+    .progress-fill {
+        height:100%;
+        background:linear-gradient(90deg,var(--primary-dark),var(--primary),var(--primary-lt));
+        border-radius:99px;
+        transition:width .55s cubic-bezier(.4,0,.2,1);
+    }
+
+    /* ── SUBJECT BUTTONS (tab underline, no box) ── */
+    .subjects-grid {
+        display:flex; flex-wrap:wrap; gap:0;
+        border-bottom:1px solid var(--div);
+        margin-bottom:24px;
+    }
+    .subject-btn {
+        background:transparent; border:none;
+        border-bottom:2.5px solid transparent;
+        margin-bottom:-1px;
+        padding:10px 14px 8px; cursor:pointer;
+        font-weight:700; color:var(--muted);
+        font-family:'Hind Siliguri',sans-serif;
+        font-size:13px; transition:all .18s;
+        text-align:center;
+    }
+    .subject-btn > div:first-child {
+        font-family:'Exo 2',sans-serif;
+        font-size:14px; font-weight:800;
+        color:inherit; margin-bottom:2px;
+    }
+    .subject-btn:hover { color:var(--text); border-bottom-color:rgba(0,0,0,.15); }
+    .subject-btn.active { color:var(--primary); border-bottom-color:var(--primary); }
+    .prog-mini-bar { display:none; }
+
+    /* ── PAPER TABS ── */
+    .paper-tabs {
+        display:flex; flex-wrap:wrap; gap:0;
+        margin-top:0; margin-bottom:16px;
+        border-bottom:1px solid var(--div);
+    }
+    .tab {
+        padding:8px 16px 6px; background:transparent;
+        border:none; border-bottom:2px solid transparent;
+        margin-bottom:-1px; cursor:pointer;
+        font-weight:600; color:var(--muted);
+        transition:all .15s; font-size:13px;
+        font-family:'Hind Siliguri',sans-serif;
+    }
+    .tab:hover { color:var(--text); }
+    .tab.active { color:var(--primary); border-bottom-color:var(--primary); box-shadow:none; background:transparent; }
+
+    #active-title { color:var(--text) !important; font-weight:700; font-size:14px; }
+    #paper-perc-text { font-family:'Exo 2',sans-serif; font-weight:800; color:var(--success) !important; }
+
+    /* ── CHAPTER LIST (no box rows) ── */
+    .chapter-list { list-style:none; }
+    .chapter-list li {
+        padding:11px 0;
+        border-bottom:1px solid var(--div);
+        display:flex; align-items:center;
+        justify-content:space-between;
+        flex-wrap:wrap; gap:10px;
+        transition:all .12s;
+    }
+    .chapter-list li:hover { background:rgba(255,255,255,.6); padding-left:8px; padding-right:8px; margin:0 -8px; border-radius:6px; }
+    .chapter-list li:last-child { border-bottom:none; }
+
+    /* ── SUB BOXES ── */
+    .sub-check-group { display:flex; gap:5px; }
+    .sub-box {
+        min-width:30px; height:30px; padding:0 8px;
+        border:1.5px solid rgba(0,0,0,.12); border-radius:6px;
+        display:flex; align-items:center; justify-content:center;
+        font-size:12px; font-weight:700;
+        cursor:pointer; color:var(--muted);
+        background:rgba(255,255,255,.65);
+        transition:all .13s; user-select:none;
+        font-family:'Hind Siliguri',sans-serif;
+    }
+    .sub-box:hover { border-color:var(--primary); color:var(--primary); }
+    .sub-box.checked { background:var(--primary); color:#fff; border-color:var(--primary); }
+    .main-ch-check { transform:scale(1.2); cursor:pointer; accent-color:var(--success); }
+
+    /* ── SEARCH ── */
+    .search-container { position:relative; width:100%; margin-bottom:12px; }
+    .search-container input {
+        width:100%; padding:9px 14px 9px 36px;
+        border-radius:8px; border:1px solid rgba(0,0,0,.1);
+        outline:none; background:rgba(255,255,255,.7);
+        color:var(--text); font-family:'Hind Siliguri',sans-serif;
+        font-size:14px; transition:all .2s;
+    }
+    .search-container input::placeholder { color:var(--soft); }
+    .search-container input:focus {
+        border-color:rgba(37,99,235,.4);
+        background:rgba(255,255,255,.92);
+        box-shadow:0 0 0 3px rgba(37,99,235,.09);
+    }
+    .search-container i { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--soft); font-size:13px; }
+
+    /* ── LEADER FILTER TABS ── */
+    .leader-tabs {
+        display:flex; gap:0; margin-bottom:16px;
+        border:none; padding:0; background:transparent;
+        border-bottom:1px solid var(--div);
+    }
+    .leader-tab {
+        flex:1; text-align:center;
+        padding:7px 0 5px;
+        font-size:12px; font-weight:700; cursor:pointer;
+        border-bottom:2px solid transparent; margin-bottom:-1px;
+        color:var(--muted); transition:all .15s;
+        font-family:'Hind Siliguri',sans-serif;
+        border-radius:0; background:transparent; box-shadow:none;
+    }
+    .leader-tab.active { border-bottom-color:var(--primary); color:var(--primary); }
+
+    /* ── PODIUM (light glass) ── */
+    .podium-container {
+        display:flex; justify-content:center;
+        align-items:flex-end; gap:6px;
+        padding:26px 8px 14px;
+        background:rgba(255,255,255,.4);
+        backdrop-filter:blur(8px);
+        -webkit-backdrop-filter:blur(8px);
+        border-radius:14px; margin-bottom:12px;
+        border:1px solid rgba(0,0,0,.05);
+    }
+    .podium-card {
+        display:flex; flex-direction:column;
+        align-items:center; text-align:center; flex:1;
+        background:rgba(255,255,255,.55);
+        backdrop-filter:blur(4px);
+        border:1px solid rgba(0,0,0,.06);
+        border-radius:12px; padding:12px 6px;
+        position:relative; cursor:pointer; transition:all .2s;
+    }
+    .podium-card:hover { transform:translateY(-5px); box-shadow:0 10px 28px rgba(0,0,0,.12); }
+    .podium-card.rank-1 {
+        order:2; padding-top:28px;
+        border-color:rgba(202,138,4,.25);
+        background:rgba(251,191,36,.08);
+    }
+    .podium-card.rank-2 { order:3; padding-top:18px; }
+    .podium-card.rank-3 { order:1; padding-top:10px; }
+    .podium-badge {
+        position:absolute; top:-12px;
+        width:27px; height:27px; border-radius:50%;
+        display:flex; align-items:center; justify-content:center;
+        font-weight:800; font-size:12px; font-family:'Exo 2',sans-serif;
+        box-shadow:0 2px 8px rgba(0,0,0,.15);
+    }
+    .rank-1 .podium-badge{background:linear-gradient(135deg,#b45309,#fbbf24);color:#000}
+    .rank-2 .podium-badge{background:linear-gradient(135deg,#475569,#94a3b8);color:#fff}
+    .rank-3 .podium-badge{background:linear-gradient(135deg,#78350f,#d97706);color:#fff}
+    .podium-img { width:44px;height:44px;border-radius:50%;object-fit:cover;margin-bottom:6px;border:2px solid rgba(0,0,0,.08);background:#e5e7eb; }
+    .rank-1 .podium-img{width:52px;height:52px;border-color:rgba(202,138,4,.5)}
+    .podium-name { font-size:11px;font-weight:700;max-width:90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted); }
+    .rank-1 .podium-name{color:var(--text)}
+    .podium-progress{font-size:13px;font-weight:800;color:var(--primary);margin-top:2px;font-family:'Exo 2',sans-serif}
+    .rank-1 .podium-progress{color:#b45309}
+
+    /* ── LEADERBOARD ROWS ── */
+    .leader-row {
+        display:flex; justify-content:space-between; align-items:center;
+        padding:10px 0; border-bottom:1px solid var(--div);
+        cursor:pointer; transition:all .12s;
+    }
+    .leader-row:hover { background:rgba(255,255,255,.55); padding-left:6px; padding-right:6px; margin:0 -6px; border-radius:6px; }
+    .leader-row:last-child{border-bottom:none}
+    .leader-info{display:flex;align-items:center;gap:10px}
+    .leader-img{width:36px;height:36px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(0,0,0,.08);background:#e5e7eb}
+
+    /* ── MODALS ── */
+    .modal {
+        display:none; position:fixed; inset:0;
+        background:rgba(0,0,0,.32); z-index:1000;
+        justify-content:center; align-items:center;
+        padding:20px; backdrop-filter:blur(10px);
+        -webkit-backdrop-filter:blur(10px);
+    }
+    .modal-content {
+        background:rgba(255,255,255,.97);
+        padding:28px; border-radius:20px;
+        width:100%; max-width:700px; max-height:90vh;
+        overflow-y:auto; position:relative;
+        border:1px solid rgba(0,0,0,.06);
+        box-shadow:0 24px 64px rgba(0,0,0,.18);
+    }
+    .modal-content::-webkit-scrollbar{width:4px}
+    .modal-content::-webkit-scrollbar-thumb{background:rgba(0,0,0,.12);border-radius:99px}
+    .close-modal{position:absolute;top:16px;right:18px;font-size:20px;cursor:pointer;color:var(--soft);transition:color .2s}
+    .close-modal:hover{color:var(--danger)}
+
+    /* ── MODAL TITLE ── */
+    .modal-title-area{text-align:center;margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid rgba(0,0,0,.06)}
+    .modal-title-area h3{font-family:'Rajdhani',sans-serif;font-size:1.4rem;font-weight:700;color:var(--text);margin-bottom:4px}
+    .modal-title-area h3 i{color:var(--primary);margin-right:6px}
+    .modal-title-area p{color:var(--muted);font-size:13px}
+
+    /* ── AVATAR GRID ── */
+    .avatar-picker-label{font-weight:700;color:var(--muted);font-size:12px;letter-spacing:.5px;text-transform:uppercase;display:block;margin-bottom:10px}
+    .avatar-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:16px}
+    .avatar-opt{border:2px solid transparent;border-radius:50%;cursor:pointer;transition:all .2s;padding:2px;position:relative}
+    .avatar-opt img{width:100%;aspect-ratio:1;border-radius:50%;display:block;background:rgba(0,0,0,.05)}
+    .avatar-opt:hover{border-color:rgba(37,99,235,.5);transform:scale(1.1)}
+    .avatar-opt.selected{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+    .avatar-opt.selected::after{content:'\f00c';font-family:'Font Awesome 6 Free';font-weight:900;position:absolute;bottom:-2px;right:-2px;width:16px;height:16px;border-radius:50%;background:var(--primary);color:#fff;font-size:8px;display:flex;align-items:center;justify-content:center;line-height:16px;text-align:center}
+
+    /* ── FORMS ── */
+    .form-group{margin-bottom:14px;display:flex;flex-direction:column;gap:5px}
+    .form-group label{font-weight:700;color:var(--muted);font-size:12px;letter-spacing:.5px;text-transform:uppercase}
+    .form-group input,.form-group textarea,.form-group select{
+        width:100%;padding:10px 12px;border-radius:8px;
+        border:1.5px solid rgba(0,0,0,.12);
+        background:#fff;outline:none;
+        font-size:14px;color:var(--text);
+        font-family:'Hind Siliguri',sans-serif;
+        transition:all .2s;
+    }
+    .form-group input:focus,.form-group textarea:focus,.form-group select:focus{
+        border-color:var(--primary);
+        box-shadow:0 0 0 3px rgba(37,99,235,.1);
+    }
+    .form-group textarea{resize:vertical}
+    .submit-btn{
+        width:100%;background:var(--primary);color:#fff;border:none;
+        padding:12px;border-radius:8px;font-size:15px;font-weight:700;
+        cursor:pointer;margin-top:10px;transition:all .2s;
+        font-family:'Hind Siliguri',sans-serif;
+        box-shadow:0 4px 14px rgba(37,99,235,.25);
+    }
+    .submit-btn:hover{background:var(--primary-dark);transform:translateY(-1px);box-shadow:0 6px 20px rgba(37,99,235,.35)}
+    .submit-btn:active{transform:none}
+
+    /* ── SUMMARY ── */
+    .summary-item{background:rgba(0,0,0,.02);padding:14px;border-radius:10px;border:1px solid rgba(0,0,0,.07);margin-bottom:10px;cursor:pointer;transition:all .18s}
+    .summary-item:hover{background:rgba(37,99,235,.04);border-color:rgba(37,99,235,.15)}
+    .summary-item h5{color:var(--primary)!important;font-size:14px;margin-bottom:6px;font-family:'Exo 2',sans-serif}
+    .chapter-detail-box{display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(0,0,0,.07)}
+    .detail-row{display:flex;justify-content:space-between;padding:5px 0;font-size:13px;color:var(--muted)}
+    .mini-check-group{display:flex;gap:4px}
+    .mini-box{width:20px;height:20px;background:rgba(0,0,0,.05);display:flex;align-items:center;justify-content:center;font-size:10px;border-radius:4px;color:var(--soft);font-weight:700}
+    .mini-box.active{background:var(--success);color:#fff}
+
+    .hidden{display:none!important}
+    #leaderboard-list{scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.1) transparent}
+    
+    /* ── COMMENTS (Removed box backgrounds) ── */
+    .comment-card {
+        display: flex; gap: 12px; margin-bottom: 16px; 
+        padding-bottom: 12px; 
+        border-bottom: 1px solid rgba(0,0,0,0.08);
+        transition: background 0.2s;
+    }
+    .react-btn {
+        background: none; border: none; cursor: pointer; color: var(--muted); 
+        font-size: 12px; display: flex; align-items: center; gap: 4px;
+        transition: color 0.2s;
+    }
+    .react-btn:hover { color: var(--primary); }
+    </style>
+</head>
+<body>
+
+<div id="regModal" class="modal">
+    <div class="modal-content" style="max-width:480px;">
+        <div class="modal-title-area">
+            <h3><i class="fas fa-user-plus"></i>নতুন প্রোফাইল তৈরি করুন</h3>
+            <p>আপনার ডিভাইস ট্র্যাকিং অ্যাকাউন্ট সেটআপ করুন</p>
+        </div>
+        <span class="avatar-picker-label">অ্যাভাটার বেছে নিন</span>
+        <div class="avatar-grid" id="reg-avatar-grid"></div>
+        <input type="hidden" id="reg-selected-avatar" value="">
+        <div class="form-group"><label>আপনার নাম</label><input type="text" id="reg-name" placeholder="যেমন: আবরার ফাহিম" required></div>
+        <div class="form-group"><label>বায়ো (Bio)</label><textarea id="reg-bio" rows="2" placeholder="নিজের সম্পর্কে ছোট এক লাইন..."></textarea></div>
+        <div class="form-group"><label>HSC ব্যাচ</label>
+            <select id="reg-hsc">
+                <option value="HSC 2025">HSC 2025</option>
+                <option value="HSC 2026">HSC 2026</option>
+                <option value="HSC 2027">HSC 2027</option>
+            </select>
+        </div>
+        <div class="form-group"><label>বিভাগ</label>
+            <select id="reg-group">
+                <option value="science">বিজ্ঞান (Science)</option>
+                <option value="arts">মানবিক (Arts)</option>
+                <option value="commerce">ব্যবসায় শিক্ষা (Commerce)</option>
+            </select>
+        </div>
+        <div class="form-group"><label>জেন্ডার</label>
+            <select id="reg-gender">
+                <option value="male">ছাত্র (Male)</option>
+                <option value="female">ছাত্রী (Female)</option>
+            </select>
+        </div>
+        <button class="submit-btn" onclick="registerDeviceUser()">প্রোফাইল সেভ করুন</button>
+    </div>
+</div>
+
+<div id="editProfileModal" class="modal">
+    <div class="modal-content" style="max-width:480px;">
+        <span class="close-modal" onclick="closeEditProfile()"><i class="fas fa-times-circle"></i></span>
+        <div class="modal-title-area">
+            <h3><i class="fas fa-user-edit"></i>প্রোফাইল এডিট করুন</h3>
+            <p>আপনার তথ্য আপডেট বা সংশোধন করুন</p>
+        </div>
+        <span class="avatar-picker-label">অ্যাভাটার পরিবর্তন করুন</span>
+        <div class="avatar-grid" id="edit-avatar-grid"></div>
+        <input type="hidden" id="edit-selected-avatar" value="">
+        <div class="form-group"><label>আপনার নাম</label><input type="text" id="edit-name" placeholder="যেমন: আবরার ফাহিম" required></div>
+        <div class="form-group"><label>বায়ো (Bio)</label><textarea id="edit-bio" rows="2" placeholder="নিজের সম্পর্কে ছোট এক লাইন..."></textarea></div>
+        <div class="form-group"><label>HSC ব্যাচ</label>
+            <select id="edit-hsc">
+                <option value="HSC 2025">HSC 2025</option>
+                <option value="HSC 2026">HSC 2026</option>
+                <option value="HSC 2027">HSC 2027</option>
+            </select>
+        </div>
+        <div class="form-group"><label>বিভাগ</label>
+            <select id="edit-group">
+                <option value="science">বিজ্ঞান (Science)</option>
+                <option value="arts">মানবিক (Arts)</option>
+                <option value="commerce">ব্যবসায় শিক্ষা (Commerce)</option>
+            </select>
+        </div>
+        <div class="form-group"><label>জেন্ডার</label>
+            <select id="edit-gender">
+                <option value="male">ছাত্র (Male)</option>
+                <option value="female">ছাত্রী (Female)</option>
+            </select>
+        </div>
+        <button class="submit-btn" onclick="saveEditedProfile()">পরিবর্তনগুলো সেভ করুন</button>
+    </div>
+</div>
+
+<header>
+    <div class="header-profile" id="header-user-info" onclick="openEditProfileModal()" title="প্রোফাইল পরিবর্তন করতে ক্লিক করুন"></div>
+    <span class="header-title">SyllabusTracker</span>
+</header>
+
+<div class="container dashboard-grid">
+
+    <div>
+        <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <h3 class="section-title" style="margin:0;flex:1;"><i class="fas fa-chart-line"></i>সিলেবাস অগ্রগতি</h3>
+                <h3 id="global-perc-text" style="margin-left:16px;">0%</h3>
+            </div>
+            <div class="progress-container">
+                <div id="global-progress-fill" class="progress-fill" style="width:0%"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 class="section-title"><i class="fas fa-book-open"></i>ট্র্যাকার বোর্ড</h3>
+            <div class="subjects-grid" id="subject-btns"></div>
+
+            <div id="syllabus-container" class="hidden">
+                <div id="paper-tabs" class="paper-tabs"></div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                    <h4 id="active-title" style="font-weight:700;font-size:14px;">বিষয় নির্বাচন করুন</h4>
+                    <span id="paper-perc-text" style="font-weight:800;color:var(--success);font-family:'Exo 2',sans-serif;">0%</span>
+                </div>
+                <div class="progress-container" style="height:6px;margin-bottom:20px;">
+                    <div id="paper-progress-fill" class="progress-fill" style="width:0%"></div>
+                </div>
+                <ul id="chapter-list" class="chapter-list"></ul>
+            </div>
+        </div>
+    </div>
+
+    <div>
+        <div class="card">
+            <h3 class="section-title"><i class="fas fa-trophy"></i>লিডারবোর্ড</h3>
+            <div class="search-container">
+                <i class="fas fa-search"></i>
+                <input type="text" id="leaderboard-search" oninput="renderLeaderboard()" placeholder="শিক্ষার্থীর নাম খুঁজুন...">
+            </div>
+            <div class="leader-tabs">
+                <div class="leader-tab active" data-filter="science" onclick="changeLeaderboardFilter('science')">বিজ্ঞান</div>
+                <div class="leader-tab" data-filter="arts" onclick="changeLeaderboardFilter('arts')">মানবিক</div>
+                <div class="leader-tab" data-filter="commerce" onclick="changeLeaderboardFilter('commerce')">ব্যবসায় শিক্ষা</div>
+                <div class="leader-tab" data-filter="all" onclick="changeLeaderboardFilter('all')">সবাই</div>
+            </div>
+            <div id="leaderboard-list" style="max-height:660px;overflow-y:auto;"></div>
+        </div>
+    </div>
+</div>
+
+<div class="container" style="padding-top: 0; padding-bottom: 40px; margin-top: -10px;">
+    <div style="text-align: center; margin-bottom: 24px;">
+        <h4 id="typing-welcome" style="font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-bottom: 12px; font-family: 'Hind Siliguri', sans-serif; min-height: 28px;"></h4>
+        <p style="color: var(--text); font-size: 15px; margin-bottom: 8px; line-height: 1.6;">আমি HSC ২০২৬ ব্যাচের একজন শিক্ষার্থী। আমার মতো অন্যান্য শিক্ষার্থীদের সিলেবাসের অগ্রগতি সহজে ট্র্যাক করতে, নিয়মিত পড়াশোনায় উৎসাহিত হতে এবং নিজেদের লক্ষ্য অনুযায়ী এগিয়ে যেতে সাহায্য করার উদ্দেশ্যে এই ওয়েবসাইটটি তৈরি করেছি।</p>
+        <p style="color: var(--text); font-size: 15px; margin-bottom: 8px; line-height: 1.6;">একজন শিক্ষার্থী হিসেবে আমি জানি, কতটুকু সিলেবাস শেষ হয়েছে এবং কতটুকু বাকি আছে তা ঠিকমতো ট্র্যাক করা অনেক সময় কঠিন হয়ে যায়। সেই সমস্যার সহজ সমাধান হিসেবেই এই প্ল্যাটফর্ম।</p>
+        <p style="color: var(--primary); font-size: 16px; font-weight: 700; margin-bottom: 30px; font-family: 'Exo 2', sans-serif;">— তোফায়েল TRT drime DMC .</p>
+        
+        <h3 class="section-title" style="justify-content: center; margin-top: 30px;"><i class="fas fa-comments"></i> 💬 মন্তব্য করুন</h3>
+        <p style="color: var(--text); font-size: 14px; margin-bottom: 16px;">অন্য শিক্ষার্থীদের সাহায্য করতে আপনার সেরা স্টাডি টিপস, রুটিন বা পরামর্শ নিচে শেয়ার করুন।</p>
+        
+        <div style="display: flex; gap: 10px; margin-bottom: 24px; text-align: left;">
+            <img id="current-user-img" src="https://cdn-icons-png.flaticon.com/512/4140/4140037.png" style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(37,99,235,.2);">
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 8px;">
+                <textarea id="comment-input" rows="2" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1.5px solid rgba(0,0,0,.12); font-family: 'Hind Siliguri', sans-serif; font-size: 14px; outline: none; resize: vertical;" placeholder="আপনার মতামত বা পরামর্শ লিখুন..."></textarea>
+                <button onclick="postComment()" class="submit-btn" style="align-self: flex-end; width: auto; padding: 8px 24px; margin-top: 0; font-size: 14px;"><i class="fas fa-paper-plane" style="margin-right: 6px;"></i>পোস্ট করুন</button>
+            </div>
+        </div>
+        
+        <div id="comments-list" style="text-align: left; max-height: 400px; overflow-y: auto; padding-right: 5px;"></div>
+    </div>
+</div>
+
+<div id="summaryModal" class="modal">
+    <div class="modal-content">
+        <span class="close-modal" onclick="closeSummary()"><i class="fas fa-times-circle"></i></span>
+        <div id="summary-header"></div>
+        <div id="summary-body" style="margin-top:20px;"></div>
+    </div>
+</div>
+
+<script>
+/* ─── TYPING ANIMATION ─── */
+function runTypingAnimation() {
+    const el = document.getElementById('typing-welcome');
+    if(!el) return;
+    const text = "আসসালামু আলাইকুম! ❤️";
+    let idx = 0;
+    el.innerHTML = '';
+    const typeInterval = setInterval(() => {
+        el.innerHTML = text.substring(0, idx) + '<span style="border-right: 2px solid var(--primary); margin-left: 2px;"></span>';
+        idx++;
+        if (idx > text.length) clearInterval(typeInterval);
+    }, 100);
+}
+setInterval(runTypingAnimation, 8000);
+setTimeout(runTypingAnimation, 100);
+
+/* ─── SUBJECT COLORS ─── */
+const SUBJECT_COLORS = {
+    "বাংলা": "#ef4444", "ইংরেজি": "#3b82f6", "ICT": "#10b981", "পদার্থবিজ্ঞান": "#8b5cf6", "রসায়ন": "#06b6d4", "জীববিজ্ঞান": "#84cc16", "উচ্চতর গণিত": "#f97316", "ইতিহাস": "#d946ef", "পৌরনীতি ও সুশাসন": "#6366f1", "অর্থনীতি": "#14b8a6", "যুক্তিবিদ্যা": "#f43f5e", "হিসাববিজ্ঞান": "#0ea5e9", "ব্যবসায় সংগঠন ও ব্যবস্থাপনা": "#a855f7", "ফিন্যান্স, ব্যাংকিং ও বিমা": "#059669", "উৎপাদন ব্যবস্থাপনা ও বিপণন": "#eab308"
+};
+
+/* ─── AVATARS ─── */
+const CUTE_AVATARS = [
+    'https://api.dicebear.com/8.x/adventurer/svg?seed=Zara&backgroundColor=b6e3f4',
+    'https://api.dicebear.com/8.x/adventurer/svg?seed=Lily&backgroundColor=ffd5dc',
+    'https://api.dicebear.com/8.x/adventurer/svg?seed=Ruby&backgroundColor=c0aede',
+    'https://api.dicebear.com/8.x/adventurer/svg?seed=Nova&backgroundColor=d1d4f9',
+    'https://api.dicebear.com/8.x/adventurer/svg?seed=Luna&backgroundColor=ffdfbf',
+    'https://api.dicebear.com/8.x/adventurer/svg?seed=Aria&backgroundColor=bde0fe',
+    'https://api.dicebear.com/8.x/adventurer/svg?seed=Leo&backgroundColor=ffd5dc',
+    'https://api.dicebear.com/8.x/adventurer/svg?seed=Felix&backgroundColor=c0aede',
+    'https://api.dicebear.com/8.x/adventurer/svg?seed=Marco&backgroundColor=d1d4f9',
+    'https://api.dicebear.com/8.x/adventurer/svg?seed=Atlas&backgroundColor=b6e3f4',
+    'https://api.dicebear.com/8.x/adventurer/svg?seed=Orion&backgroundColor=ffdfbf',
+    'https://api.dicebear.com/8.x/adventurer/svg?seed=Axel&backgroundColor=ffd5dc'
+];
+
+function buildAvatarGrid(gridId, hiddenId, currentUrl) {
+    const grid = document.getElementById(gridId);
+    if (!grid) return;
+    grid.innerHTML = '';
+    CUTE_AVATARS.forEach(url => {
+        const div = document.createElement('div');
+        div.className = 'avatar-opt' + (url === currentUrl ? ' selected' : '');
+        div.innerHTML = `<img src="${url}" alt="avatar" loading="lazy">`;
+        div.onclick = () => {
+            grid.querySelectorAll('.avatar-opt').forEach(a => a.classList.remove('selected'));
+            div.classList.add('selected');
+            document.getElementById(hiddenId).value = url;
+        };
+        grid.appendChild(div);
+    });
+    const initial = currentUrl || CUTE_AVATARS[0];
+    document.getElementById(hiddenId).value = initial;
+    if (!currentUrl) grid.children[0].classList.add('selected');
+}
+
+window.addEventListener('load', () => buildAvatarGrid('reg-avatar-grid', 'reg-selected-avatar', CUTE_AVATARS[0]));
+
+/* ─── FIREBASE ─── */
+const firebaseConfig = {
+    apiKey: "AIzaSyAt0yLumQs7nfxBJqiNurlKFNVoaeTinRY",
+    authDomain: "exercise-bc9d1.firebaseapp.com",
+    databaseURL: "https://exercise-bc9d1-default-rtdb.firebaseio.com",
+    projectId: "exercise-bc9d1",
+    storageBucket: "exercise-bc9d1.firebasestorage.app",
+    messagingSenderId: "648858149562",
+    appId: "1:648858149562:web:578383f46020003f0ad883"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+/* ─── SYLLABUS ─── */
+function getSyllabus(group) {
+    const common = {
+        "বাংলা": {
+            "1st Paper": ["গদ্য অংশ","কবিতা অংশ","সহপাঠ: লালসালু","সহপাঠ: সিরাজউদ্দৌলা"],
+            "2nd Paper": ["বাংলা উচ্চারণ ও বানানের নিয়ম","ব্যাকরণিক শব্দশ্রেণী ও শব্দ গঠন","বাক্য তত্ত্ব ও শুদ্ধিকরণ","পারিভাষিক শব্দ ও অনুবাদ","আবেদনপত্র ও প্রতিবেদন","দিনপঞ্জি ও সংলাপ","ক্ষুদেগল্প ও সারাংশ","প্রবন্ধ রচনা"]
+        },
+        "ইংরেজি": {
+            "1st Paper": ["Unit 1: People or Institutions","Unit 2: Greatest Scientific Achievements","Unit 3: Dreams","Unit 4: Human Relationship","Unit 5: Art and Music","Unit 6: Illness and Health","Unit 7: Adolescence","Unit 8: Human Rights","Unit 9: Diaspora"],
+            "2nd Paper": ["Gap-filling (Prepositions)","Gap-filling (Words/Phrases)","Completing Sentences","Use of Verbs","Narrative Style","Modifier","Sentence Connectors","Synonym & Antonym","Punctuation","Composition Writing"]
+        },
+        "ICT": {
+            "Full Book": ["অধ্যায় ০১: বিশ্ব ও বাংলাদেশ প্রেক্ষিত","অধ্যায় ০২: কমিউনিকেশন সিস্টেমস ও নেটওয়ার্কিং","অধ্যায় ০৩: সংখ্যা পদ্ধতি ও ডিজিটাল ডিভাইস","অধ্যায় ০৪: ওয়েব ডিজাইন পরিচিতি এবং HTML","অধ্যায় ০৫: প্রোগ্রামিং ভাষা","অধ্যায় ০৬: ডেটাবেজ ম্যানেজমেন্ট সিস্টেম"]
+        }
+    };
+    const specific = {
+        science: {
+            "পদার্থবিজ্ঞান": {
+                "1st Paper": ["ভৌত জগৎ ও পরিমাপ","ভেক্টর","গতিবিদ্যা","নিউটনিয়ান বলবিদ্যা","কাজ শক্তি ও ক্ষমতা","মহাকর্ষ ও অভিকর্ষ","পদার্থের গাঠনিক ধর্ম","পর্যায়বৃত্ত গতি","তরঙ্গ","আদর্শ গ্যাস ও গ্যাসের গতিতত্ব"],
+                "2nd Paper": ["তাপ গতিবিদ্যা","স্থির তড়িৎ","চল তড়িৎ","তড়িৎ প্রবাহের চৌম্বক ক্রিয়া ও চুম্বকত্ব","তড়িৎ চৌম্বকীয় আবেশ","জ্যামিতিক আলোকবিজ্ঞান","ভৌতআলোক বিজ্ঞান","আধুনিক পদার্থবিজ্ঞানের সূচনা","পরমাণুর মডেল","সেমিকন্ডাক্টর ও ইলেক্ট্রনিক্স","জ্যোতির্বিজ্ঞান"]
+            },
+            "রসায়ন": {
+                "1st Paper": ["ল্যাবরেটরির নিরাপদ ব্যবহার","গুণগত রসায়ন","মৌলের পর্যাবৃত্তধর্ম ও রাসায়নিক বন্ধন","রাসায়নিক পরিবর্তন","कर्मমুখী রসায়ন"],
+                "2nd Paper": ["পরিবেশ রসায়ন","জৈব রসায়ন","পরিমাণগত রসায়ন","তড়িৎ রসায়ন","অর্থনৈতিক রসায়ন"]
+            },
+            "জীববিজ্ঞান": {
+                "1st Paper": ["কোষ ও এর গঠন","কোষ বিভাজন","কোষ রসায়ন","অনুজীব","শৈবাল ও ছত্রাক","ব্রায়োফাইটা ও টেরিডোফাইটা","নগ্নবীজী ও আবৃতবীজী উদ্ভিদ","টিস্যু ও টিস্যু তন্ত্র","উদ্ভিদ শরীরতত্ত্ব","উদ্ভিদ প্রজনন","জীব প্রযুক্তি","জীবের পরিবেশ বিস্তার ও সংরক্ষণ"],
+                "2nd Paper": ["প্রাণীর বিভিন্নতা ও শ্রেণীবিন্যাস","প্রাণীর পরিচিতি","মানব শরীর তত্ত্ব : পরিপাক ও শ্বসন","মানব শরীর তত্ত্ব : রক্ত সঞ্চালন","মানব শরীর তত্ত্ব : শ্বাসক্রিয়া ও শোষণ","বজ্র ও নিষ্কাশন","মানব শরীর তত্ত্ব : চলন ও অঙ্গ চালনা","সমন্বয় ও নিয়ন্ত্রণ","মানব জীবনের ধারাবাহিকতা","মানবদেহের প্রতিরক্ষা","জিনতত্ত্ব ও বিবর্তন","প্রাণীর আচরণ"]
+            },
+            "উচ্চতর গণিত": {
+                "1st Paper": ["ম্যাট্রিক্স ও নির্ণায়ক","ভেক্টর","সরলরেখা","বৃত্ত","বিন্যাস ও সমাবেশ","ত্রিকোনমিত্রিক অনুপাত","সংযুক্ত কোণের ত্রিকোনমিত্রিক অনুপাত","ফাংশন","অন্টারীকরণ","যোগজীকরণ"],
+                "2nd Paper": ["বাস্তব সংখ্যা ও অসমতা","যোগাশ্রয়ী প্রোগ্রাম","জটিল সংখ্যা","বহুপদী সমীকরণ","দ্বিপদী বিস্তৃতি","কনিক","বিপরীত ত্রিকোনমিতিক ফাংশন ও ত্রিকোনমিতিক সমীকরণ","স্থিতিবিদ্যা","সমতলে বস্তুকণার গতি","বিস্তার পরিমাপ ও সম্ভাব্যতা"]
+            }
+        },
+        arts: {
+            "ইতিহাস": {
+                "1st Paper": ["ইতিহাস পরিচিতি","ঢাকার উত্থান ও গুরুত্ব","উপনিবেশিক শাসন","বঙ্গভঙ্গ ও রাজনীতি","খিলাফত ও অসহযোগ আন্দোলন","অধিকার স্বাধিকার আন্দোলন"],
+                "2nd Paper": ["শিল্প বিপ্লব","ফরাসি বিপ্লব","প্রথম বিশ্বযুদ্ধ","রুশ বিপ্লব","দ্বিতীয় বিশ্বযুদ্ধ","স্নায়ুযুদ্ধ ও জাতিসংঘ"]
+            },
+            "পৌরনীতি ও সুশাসন": {
+                "1st Paper": ["পৌরনীতি ও সুশাসন পরিচিতি","সুশাসন","মূল্যবোধ, আইন, স্বাধীনতা ও সাম্য","ই-গভর্নেন্স ও সুশাসন","নাগরিক অধিকার ও কর্তব্য"],
+                "2nd Paper": ["ব্রিটিশ ভারতে প্রতিনিধিত্বশীল সরকারের বিকাশ","পাকিস্তান থেকে বাংলাদেশ","রাজনৈতিক ব্যক্তিত্ব ও আন্দোলন","বাংলাদেশের সংবিধান","বাংলাদেশের সরকার ও প্রশাসনিক কাঠামো"]
+            },
+            "অর্থনীতি": {
+                "1st Paper": ["মৌলিক অর্থনৈতিক সমস্যা এবং সমাধান","ভোক্তা ও উৎপাদকের আচরণ","উৎপাদন, উৎপাদন ব্যয় ও আয়","বাজার ব্যবস্থা","শ্রমবাজার ও মজুরি"],
+                "2nd Paper": ["বাংলাদেশের অর্থনীতি","বাংলাদেশের কৃষি ও শিল্প","অর্থায়ন ও ব্যাংক ব্যবস্থা","আন্তর্জাতিক বাণিজ্য","উন্নয়ন পরিকল্পনা"]
+            },
+            "যুক্তিবিদ্যা": {
+                "1st Paper": ["যুক্তিবিদ্যা পরিচিতি","যুক্তিবিদ্যার পরিধি ও প্রয়োজনীয়তা","যুক্তির উপাদানসমূহ","বিধেয়ক","অনুমান ও তার প্রকারভেদ"],
+                "2nd Paper": ["যৌক্তিক সংজ্ঞা","যৌক্তিক বিভাগ","আরোহের প্রকারভেদ","প্রকল্প প্রণয়ন","কার্যকারণ সম্বন্ধ"]
+            }
+        },
+        commerce: {
+            "হিসাববিজ্ঞান": {
+                "1st Paper": ["হিসাববিজ্ঞান পরিচিতি","হিসাবের বইসমূহ","ব্যাংক সমন্বয় বিবরণী","রেওয়ামিল","কার্যপত্র ও আর্থিক বিবরণী"],
+                "2nd Paper": ["অংশীদারি ব্যবসায়ের হিসাব","যৌথ মূলধনী কোম্পানির মূলধন","আর্থিক বিবরণী বিশ্লেষণ","উৎপাদন ব্যয় হিসাব","নগদ প্রবাহ বিবরণী"]
+            },
+            "ব্যবসায় সংগঠন ও ব্যবস্থাপনা": {
+                "1st Paper": ["ব্যবসায়ের মৌলিক ধারণা","ব্যবসায় পরিবেশ","একমালিকানা ও অংশীদারি ব্যবসায়","যৌথ মূলধনী ও রাষ্ট্রীয় ব্যবসায়","ব্যবসায়ের আইনগত দিক"],
+                "2nd Paper": ["ব্যবস্থাপনার ধারণা ও নীতি","পরিকল্পনা প্রণয়ন ও সিদ্ধান্ত গ্রহণ","সংগঠনকরণ ও কর্মীসংস্থান","নির্দেশনা, প্রেষণা ও নেতৃত্ব","নিয়ন্ত্রণ ব্যবস্থা"]
+            },
+            "ফিন্যান্স, ব্যাংকিং ও বিমা": {
+                "1st Paper": ["অর্থায়নের সূচনা","অর্থের সময়মূল্য","আর্থিক বিশ্লেষণ","দীর্ঘমেয়াদি অর্থায়ন","মূলধন বাজেটিং ও বিনিয়োগ সিদ্ধান্ত"],
+                "2nd Paper": ["ব্যাংক ব্যবস্থার প্রাথমিক ধারণা","কেন্দ্রীয় ব্যাংক","বাণিজ্যিক ব্যাংক","বিমা সম্পর্কে মৌলিক ধারণা","জীবন বিমা, নৌ ও অগ্নি বিমা"]
+            },
+            "উৎপাদন ব্যবস্থাপনা ও বিপণন": {
+                "1st Paper": ["উৎপাদন ও উপযোগ","উৎপাদন পরিধি","উৎপাদনের উপাদান","কারখানার অবস্থান ও বিন্যাস","মান নিয়ন্ত্রণ ব্যবস্থা"],
+                "2nd Paper": ["বিপণন পরিচিতি ও পরিবেশ","গ্রাহক ভ্যালু ও সন্তুষ্টি","পণ্য ও পণ্যের মূল্য নির্ধারণ","বাজার বিভক্তিকরণ"]
+            }
+        }
+    };
+    return { ...common, ...(specific[group] || specific.science) };
+}
+
+/* ─── STATE & SMART STORAGE WRAPPERS ─── */
+let allUsers = {}, currentUser = null, selectedSub = "", selectedPaper = "";
+let currentLeaderboardFilter = "science";
+let subjectStates = JSON.parse(localStorage.getItem('subjectStates')) || {};
+
+let isOnline = true; // Assume online until proven otherwise
+let firebaseInitialized = true;
+
+function isFirebaseAvailable() {
+    return firebaseInitialized && isOnline;
+}
+
+function saveUserLocally(user) {
+    if (!user || !user.id) return;
+    localStorage.setItem('hsc_offline_user_' + user.id, JSON.stringify(user));
+}
+
+function getLocalUser(uid) {
+    try {
+        const data = localStorage.getItem('hsc_offline_user_' + uid);
+        return data ? JSON.parse(data) : null;
+    } catch(e) { return null; }
+}
+
+function saveUser(user) {
+    saveUserLocally(user); // Always backup to local storage
+    if (isFirebaseAvailable()) {
+        return db.ref('users/' + user.id).update(user);
+    } else {
+        return Promise.resolve(); // Simulate success when offline
+    }
+}
+
+function toggleOnlineFeatures(show) {
+    const displayStyle = show ? '' : 'none';
+    
+    // Toggle Leaderboard Card
+    const searchInput = document.getElementById('leaderboard-search');
+    if (searchInput) {
+        const lbCard = searchInput.closest('.card');
+        if (lbCard) lbCard.style.display = displayStyle;
+    }
+
+    // Toggle Comments & Title Area
+    const commentsContainer = document.getElementById('comments-list');
+    if (commentsContainer) {
+        commentsContainer.style.display = displayStyle;
+        const commentInputArea = document.getElementById('comment-input')?.closest('div[style*="display: flex; gap: 10px;"]');
+        if (commentInputArea) commentInputArea.style.display = displayStyle;
+        
+        const commentTitleElems = document.querySelectorAll('h3.section-title');
+        commentTitleElems.forEach(h3 => {
+            if (h3.innerHTML.includes('মন্তব্য করুন')) {
+                h3.style.display = displayStyle;
+                const p = h3.nextElementSibling;
+                if (p && p.tagName === 'P') p.style.display = displayStyle;
+            }
+        });
+    }
+}
+
+/* ─── INIT & CONNECTION MANAGEMENT ─── */
+function initApp() {
+    let myId = localStorage.getItem('hsc_device_uid');
+    if (!myId) {
+        myId = 'hsc_user_' + Math.random().toString(36).substring(2,15) + Date.now().toString(36);
+        localStorage.setItem('hsc_device_uid', myId);
+    }
+
+    try {
+        const connectedRef = db.ref(".info/connected");
+        connectedRef.on("value", (snap) => {
+            if (snap.val() === true) {
+                isOnline = true;
+                toggleOnlineFeatures(true);
+                
+                // Sync up local data if needed upon reconnection
+                const localUser = getLocalUser(myId);
+                if (localUser && currentUser && JSON.stringify(localUser.trackerData) !== JSON.stringify(currentUser.trackerData)) {
+                    saveUser(currentUser || localUser); 
+                }
+
+                db.ref('users/' + myId).once('value', snapshot => {
+                    let user = snapshot.val();
+                    if (!user && localUser) {
+                        user = localUser;
+                        db.ref('users/' + myId).set(user);
+                    } else if (!user && !localUser) {
+                        document.getElementById('regModal').style.display = 'flex';
+                        return;
+                    }
+                    if (user) {
+                        if(!user.group) user.group='science';
+                        bootUser(user);
+                    }
+                });
+
+            } else {
+                isOnline = false;
+                handleOfflineMode(myId);
+            }
+        });
+
+        db.ref('users').on('value', snap => {
+            if (!isFirebaseAvailable()) return;
+            allUsers = snap.val() || {};
+            if (allUsers[myId]) {
+                currentUser = allUsers[myId];
+                if(!currentUser.group) currentUser.group='science';
+                saveUserLocally(currentUser);
+                updateGlobalUI();
+            }
+            renderLeaderboard();
+        });
+
+        db.ref('comments').on('value', snap => {
+            if (!isFirebaseAvailable()) return;
+            const comments = snap.val() || {};
+            renderComments(comments);
+        });
+
+    } catch (e) {
+        console.warn("Firebase unavailable. Switching to local mode.", e);
+        firebaseInitialized = false;
+        isOnline = false;
+        handleOfflineMode(myId);
+    }
+}
+
+function handleOfflineMode(myId) {
+    toggleOnlineFeatures(false);
+    const localUser = getLocalUser(myId);
+    if (localUser) {
+        currentUser = localUser;
+        if(!currentUser.group) currentUser.group = 'science';
+        allUsers = { [myId]: currentUser }; // Mock allUsers to isolate the offline user
+        bootUser(currentUser);
+        renderLeaderboard();
+    } else {
+        document.getElementById('regModal').style.display = 'flex';
+    }
+}
+
+/* ─── REGISTER (update-first, never duplicate) ─── */
+function registerDeviceUser() {
+    const myId = localStorage.getItem('hsc_device_uid');
+    const name = document.getElementById('reg-name').value.trim();
+    const bio  = document.getElementById('reg-bio').value.trim();
+    const hsc  = document.getElementById('reg-hsc').value;
+    const group= document.getElementById('reg-group').value;
+    const gender=document.getElementById('reg-gender').value;
+    if (!name || !bio) { alert("অনুগ্রহ করে নাম ও বায়ো লিখুন।"); return; }
+    const avatar = document.getElementById('reg-selected-avatar').value ||
+        (gender==='female' ? 'https://cdn-icons-png.flaticon.com/512/6997/6997662.png'
+                           : 'https://cdn-icons-png.flaticon.com/512/4140/4140037.png');
+    
+    let existing = getLocalUser(myId) || currentUser;
+
+    const data = existing
+        ? { ...existing, name, bio, hsc, group, gender, img: avatar }
+        : { id:myId, name, bio, hsc, group, role:'student', gender, img:avatar, progress:0, trackerData:{} };
+    
+    saveUser(data).then(() => {
+        document.getElementById('regModal').style.display='none';
+        bootUser(data);
+    }).catch(() => alert("সেভ করতে সমস্যা হয়েছে।"));
+}
+
+/* ─── BOOT ─── */
+function bootUser(user) {
+    currentUser = user;
+    const gt = user.group==='arts' ? 'মানবিক' : user.group==='commerce' ? 'ব্যবসায় শিক্ষা' : 'বিজ্ঞান';
+    document.getElementById('header-user-info').innerHTML = `
+        <img src="${user.img}" alt="avatar">
+        <div>
+            <h2>${user.name} <i class="fas fa-pencil-alt" style="font-size:10px;opacity:.5;margin-left:3px;"></i></h2>
+            <small style="color:var(--muted);display:block;font-size:11px;">${user.hsc} · ${gt} · ${(user.bio||'').substring(0,24)}…</small>
+        </div>
+    `;
+    document.getElementById('current-user-img').src = user.img;
+    if (!getSyllabus(user.group)[selectedSub]) { selectedSub=''; document.getElementById('syllabus-container').classList.add('hidden'); }
+    renderSubjectBtns(); updateGlobalUI();
+}
+
+/* ─── EDIT PROFILE ─── */
+function openEditProfileModal() {
+    if (!currentUser) return;
+    document.getElementById('edit-name').value  = currentUser.name  || '';
+    document.getElementById('edit-bio').value   = currentUser.bio   || '';
+    document.getElementById('edit-hsc').value   = currentUser.hsc   || 'HSC 2026';
+    document.getElementById('edit-group').value = currentUser.group || 'science';
+    document.getElementById('edit-gender').value= currentUser.gender|| 'male';
+    buildAvatarGrid('edit-avatar-grid','edit-selected-avatar', currentUser.img || CUTE_AVATARS[0]);
+    document.getElementById('editProfileModal').style.display = 'flex';
+}
+function closeEditProfile() { document.getElementById('editProfileModal').style.display='none'; }
+function saveEditedProfile() {
+    if (!currentUser) return;
+    const name = document.getElementById('edit-name').value.trim();
+    const bio  = document.getElementById('edit-bio').value.trim();
+    const hsc  = document.getElementById('edit-hsc').value;
+    const group= document.getElementById('edit-group').value;
+    const gender=document.getElementById('edit-gender').value;
+    if (!name || !bio) { alert("অনুগ্রহ করে সঠিক তথ্য দিন।"); return; }
+    const avatar = document.getElementById('edit-selected-avatar').value ||
+        (gender==='female' ? 'https://cdn-icons-png.flaticon.com/512/6997/6997662.png'
+                           : 'https://cdn-icons-png.flaticon.com/512/4140/4140037.png');
+    if (currentUser.group !== group) { selectedSub=''; document.getElementById('syllabus-container').classList.add('hidden'); }
+    
+    Object.assign(currentUser, {name,bio,hsc,group,gender,img:avatar});
+    
+    saveUser(currentUser).then(() => {
+        closeEditProfile();
+        bootUser(currentUser);
+        if(isFirebaseAvailable()) renderLeaderboard();
+    }).catch(() => alert("আপডেট করতে সমস্যা হয়েছে।"));
+}
+
+/* ─── TRACKER ─── */
+function renderSubjectBtns() {
+    const c = document.getElementById('subject-btns'); c.innerHTML='';
+    const syl = getSyllabus(currentUser ? currentUser.group : 'science');
+    Object.keys(syl).forEach(sub => {
+        const p = calculateSubjectProgress(sub, currentUser);
+        const subColor = SUBJECT_COLORS[sub] || 'inherit';
+        const btn = document.createElement('div');
+        btn.className = `subject-btn ${selectedSub===sub?'active':''}`;
+        btn.innerHTML = `<div>${p.toFixed(0)}%</div><span style="font-size:13px; color: ${subColor}; font-weight: 700;">${sub}</span>`;
+        btn.onclick = () => selectSubject(sub);
+        c.appendChild(btn);
+    });
+}
+
+function selectSubject(sub) {
+    selectedSub = sub;
+    document.getElementById('syllabus-container').classList.remove('hidden');
+    renderSubjectBtns();
+    const syl = getSyllabus(currentUser ? currentUser.group : 'science');
+    if (!syl[sub]) return;
+    selectedPaper = subjectStates[sub] || Object.keys(syl[sub])[0];
+    const pt = document.getElementById('paper-tabs'); pt.innerHTML='';
+    Object.keys(syl[sub]).forEach(paper => {
+        const t = document.createElement('div');
+        t.className = `tab ${selectedPaper===paper?'active':''}`;
+        t.innerText = paper; t.onclick = () => selectPaper(paper);
+        pt.appendChild(t);
+    });
+    renderChapters();
+}
+
+function selectPaper(paper) {
+    selectedPaper = paper; subjectStates[selectedSub]=paper;
+    localStorage.setItem('subjectStates', JSON.stringify(subjectStates));
+    document.querySelectorAll('.tab').forEach(t => t.innerText===paper ? t.classList.add('active') : t.classList.remove('active'));
+    renderChapters();
+}
+
+function renderChapters() {
+    const list = document.getElementById('chapter-list'); list.innerHTML='';
+    const subColor = SUBJECT_COLORS[selectedSub] || 'var(--primary)';
+    document.getElementById('active-title').innerHTML = `<span style="color:${subColor}">${selectedSub}</span> <span style="color:var(--text)">— ${selectedPaper}</span>`;
+    
+    const syl = getSyllabus(currentUser ? currentUser.group : 'science');
+    if (!syl[selectedSub]?.[selectedPaper]) return;
+    const chapters = syl[selectedSub][selectedPaper];
+    chapters.forEach((ch,i) => {
+        const key = `${selectedSub}-${selectedPaper}`;
+        const data = currentUser.trackerData?.[key]?.[i] || {done:false, parts:{k:false,kh:false,g:false,gh:false}};
+        const li = document.createElement('li');
+        const wide = ["উচ্চতর গণিত","ICT","বাংলা","ইংরেজি","ইতিহাস","পৌরনীতি ও সুশাসন","অর্থনীতি","যুক্তিবিদ্যা","হিসাববিজ্ঞান","ব্যবসায় সংগঠন ও ব্যবস্থাপনা","ফিন্যান্স, ব্যাংকিং ও বিমা","উৎপাদন ব্যবস্থাপনা ও বিপণন"].includes(selectedSub);
+        const parts = wide
+            ? `<div class="sub-check-group">
+                <div class="sub-box ${data.parts?.k?'checked':''}" style="padding:0 10px;" onclick="toggleSubPart(${i},'k',this)">অংশ ১</div>
+                <div class="sub-box ${data.parts?.kh?'checked':''}" style="padding:0 10px;" onclick="toggleSubPart(${i},'kh',this)">অংশ ২</div>
+               </div>`
+            : `<div class="sub-check-group">
+                <div class="sub-box ${data.parts?.k?'checked':''}"  onclick="toggleSubPart(${i},'k',this)">ক</div>
+                <div class="sub-box ${data.parts?.kh?'checked':''}" onclick="toggleSubPart(${i},'kh',this)">খ</div>
+                <div class="sub-box ${data.parts?.g?'checked':''}"  onclick="toggleSubPart(${i},'g',this)">গ</div>
+                <div class="sub-box ${data.parts?.gh?'checked':''}" onclick="toggleSubPart(${i},'gh',this)">ঘ</div>
+               </div>`;
+        li.innerHTML = `<div style="display:flex;align-items:center;gap:10px;">
+            <input type="checkbox" class="main-ch-check" ${data.done?'checked':''} onchange="toggleChapter(${i},this.checked)">
+            <span style="font-weight:600;font-size:14px;color:var(--text);">${ch}</span>
+        </div>${parts}`;
+        list.appendChild(li);
+    });
+    updatePaperUI();
+}
+
+function getRequiredParts(sub) {
+    return ["উচ্চতর গণিত","ICT","বাংলা","ইংরেজি","ইতিহাস","পৌরনীতি ও সুশাসন","অর্থনীতি","যুক্তিবিদ্যা","হিসাববিজ্ঞান","ব্যবসায় সংগঠন ও ব্যবস্থাপনা","ফিন্যান্স, ব্যাংকিং ও বিমা","উৎপাদন ব্যবস্থাপনা ও বিপণন"].includes(sub)
+        ? ["k","kh"] : ["k","kh","g","gh"];
+}
+
+function toggleSubPart(i, part, el) {
+    el.classList.toggle('checked');
+    const key = `${selectedSub}-${selectedPaper}`;
+    if (!currentUser.trackerData) currentUser.trackerData={};
+    if (!currentUser.trackerData[key]) currentUser.trackerData[key]={};
+    if (!currentUser.trackerData[key][i]) currentUser.trackerData[key][i]={done:false,parts:{}};
+    const p = currentUser.trackerData[key][i].parts || {};
+    p[part] = !p[part]; currentUser.trackerData[key][i].parts = p;
+    const req = getRequiredParts(selectedSub);
+    currentUser.trackerData[key][i].done = req.every(r => !!p[r]);
+    saveAndUpdate();
+}
+
+function toggleChapter(i, isDone) {
+    const key = `${selectedSub}-${selectedPaper}`;
+    if (!currentUser.trackerData) currentUser.trackerData={};
+    if (!currentUser.trackerData[key]) currentUser.trackerData[key]={};
+    if (!currentUser.trackerData[key][i]) currentUser.trackerData[key][i]={done:false,parts:{}};
+    currentUser.trackerData[key][i].done = isDone;
+    const req = getRequiredParts(selectedSub); const parts={};
+    req.forEach(r => parts[r]=isDone);
+    currentUser.trackerData[key][i].parts = parts;
+    saveAndUpdate();
+}
+
+function saveAndUpdate() {
+    updateGlobalUI(); 
+    renderChapters();
+    if (currentUser?.id) {
+        saveUser(currentUser);
+    }
+}
+
+function calculatePaperPercentage(sub, paper, user) {
+    if (!user) return 0;
+    const syl = getSyllabus(user.group);
+    if (!syl[sub]?.[paper]) return 0;
+    const chapters = syl[sub][paper]; const key = `${sub}-${paper}`;
+    const req = getRequiredParts(sub); const pp = 1/req.length;
+    let score = 0;
+    chapters.forEach((_,i) => {
+        const d = user.trackerData?.[key]?.[i];
+        if (d) { const parts = d.parts||{}; req.forEach(r => { if(parts[r]) score+=pp; }); }
+    });
+    return chapters.length ? (score/chapters.length)*100 : 0;
+}
+
+function calculateSubjectProgress(sub, user) {
+    if (!user) return 0;
+    const syl = getSyllabus(user.group);
+    if (!syl[sub]) return 0;
+    const papers = Object.keys(syl[sub]);
+    const tot = papers.reduce((s,p) => s+calculatePaperPercentage(sub,p,user), 0);
+    return papers.length ? tot/papers.length : 0;
+}
+
+function updatePaperUI() {
+    const p = calculatePaperPercentage(selectedSub, selectedPaper, currentUser);
+    document.getElementById('paper-progress-fill').style.width = p+'%';
+    document.getElementById('paper-perc-text').innerText = p.toFixed(1)+'%';
+}
+
+function updateGlobalUI() {
+    if (!currentUser) return;
+    const syl = getSyllabus(currentUser.group); const subs = Object.keys(syl);
+    const avg = subs.length ? subs.reduce((s,sub) => s+calculateSubjectProgress(sub,currentUser),0)/subs.length : 0;
+    currentUser.progress = parseFloat(avg.toFixed(2));
+    document.getElementById('global-perc-text').innerText = avg.toFixed(1)+'%';
+    document.getElementById('global-progress-fill').style.width = avg+'%';
+    const bars = document.querySelectorAll('.prog-mini-bar');
+    subs.forEach((sub,idx) => { if(bars[idx]) bars[idx].style.width = calculateSubjectProgress(sub,currentUser)+'%'; });
+}
+
+/* ─── LEADERBOARD ─── */
+function changeLeaderboardFilter(filter) {
+    currentLeaderboardFilter = filter;
+    document.querySelectorAll('.leader-tab').forEach(t => t.getAttribute('data-filter')===filter ? t.classList.add('active') : t.classList.remove('active'));
+    renderLeaderboard();
+}
+
+function renderLeaderboard() {
+    const list = document.getElementById('leaderboard-list');
+    const q = document.getElementById('leaderboard-search').value.toLowerCase();
+    list.innerHTML = '';
+    let arr = Object.values(allUsers).filter(u => u.role==='student' && u.name.toLowerCase().includes(q));
+    if (currentLeaderboardFilter !== 'all') arr = arr.filter(u => (u.group||'science') === currentLeaderboardFilter);
+    arr.sort((a,b) => b.progress - a.progress);
+    if (!arr.length) { list.innerHTML='<div style="text-align:center;padding:24px;color:var(--soft);">কোনো স্টুডেন্ট পাওয়া যায়নি!</div>'; return; }
+
+    const pod = document.createElement('div'); pod.className='podium-container';
+    const mk = (u, cls, badge) => {
+        if (!u) return `<div class="podium-card ${cls}" style="visibility:hidden;"></div>`;
+        const me = currentUser && u.id===currentUser.id;
+        return `<div class="podium-card ${cls}" onclick="viewSummary('${u.id}')">
+            <div class="podium-badge">${badge}</div>
+            <img src="${u.img}" class="podium-img">
+            <div class="podium-name">${u.name}${me?' (You)':''}</div>
+            <div class="podium-progress">${(u.progress||0).toFixed(1)}%</div>
+        </div>`;
+    };
+    const t = arr.slice(0,3);
+    pod.innerHTML = mk(t[2],'rank-3','৩') + mk(t[0],'rank-1','১') + mk(t[1],'rank-2','২');
+    list.appendChild(pod);
+
+    const rows = document.createElement('div');
+    arr.forEach((u,idx) => {
+        const me = currentUser && u.id===currentUser.id;
+        const div = document.createElement('div'); div.className='leader-row'; div.onclick=()=>viewSummary(u.id);
+        let rank = `<span style="font-weight:800;width:22px;font-family:'Exo 2',sans-serif;color:var(--soft);font-size:13px;">${idx+1}</span>`;
+        if(idx===0) rank=`<span style="width:22px;color:#b45309;"><i class="fas fa-medal"></i></span>`;
+        else if(idx===1) rank=`<span style="width:22px;color:#6b7280;"><i class="fas fa-medal"></i></span>`;
+        else if(idx===2) rank=`<span style="width:22px;color:#92400e;"><i class="fas fa-medal"></i></span>`;
+        const gl = u.group==='arts'?'মানবিক':u.group==='commerce'?'ব্যবসায় শিক্ষা':'বিজ্ঞান';
+        div.innerHTML = `
+            <div class="leader-info">
+                ${rank}
+                <img src="${u.img}" class="leader-img">
+                <div>
+                    <div style="font-size:14px;font-weight:700;color:var(--text);">${u.name}${me?' <span style="color:var(--success);font-size:11px;">(You)</span>':''}</div>
+                    <div style="font-size:11px;color:var(--muted);">${u.hsc||'HSC'} · ${gl} · ${(u.bio||'').substring(0,22)}</div>
+                </div>
+            </div>
+            <span style="font-weight:800;color:var(--primary);font-size:15px;font-family:'Exo 2',sans-serif;">${(u.progress||0).toFixed(1)}%</span>
+        `;
+        rows.appendChild(div);
+    });
+    list.appendChild(rows);
+}
+
+/* ─── SUMMARY ─── */
+function viewSummary(uid) {
+    const u = allUsers[uid]; if(!u) return;
+    const gt = u.group==='arts'?'মানবিক':u.group==='commerce'?'ব্যবসায় শিক্ষা':'বিজ্ঞান';
+    document.getElementById('summary-header').innerHTML = `
+        <div style="display:flex;align-items:center;gap:20px;border-bottom:1px solid rgba(0,0,0,.07);padding-bottom:20px;">
+            <img src="${u.img}" style="width:72px;height:72px;border-radius:50%;border:2px solid rgba(37,99,235,.25);object-fit:cover;">
+            <div>
+                <h3 style="font-size:20px;color:var(--text);font-family:'Exo 2',sans-serif;">${u.name}</h3>
+                <p style="font-size:13px;color:var(--warning);font-weight:700;margin-bottom:4px;">${u.hsc||'HSC'} (${gt}) · "${u.bio||''}"</p>
+                <p style="font-size:13px;color:var(--muted);">সিলেবাস সম্পন্ন: <b style="color:var(--primary);font-size:18px;font-family:'Exo 2',sans-serif;">${(u.progress||0).toFixed(1)}%</b></p>
+            </div>
+        </div>
+    `;
+    const body = document.getElementById('summary-body');
+    body.innerHTML = "<p style='font-size:.72rem;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:14px;'>অধ্যায়ভিত্তিক অগ্রগতি</p>";
+    const syl = getSyllabus(u.group);
+    Object.keys(syl).forEach(sub => {
+        Object.keys(syl[sub]).forEach(paper => {
+            const perc = calculatePaperPercentage(sub,paper,u);
+            const chapters = syl[sub][paper]; const key = `${sub}-${paper}`;
+            let dhtml='';
+            const wide = ["উচ্চতর গণিত","ICT","বাংলা","ইংরেজি","ইতিহাস","পৌরনীতি ও সুশাসন","অর্থনীতি","যুক্তিবিদ্যা","হিসাববিজ্ঞান","ব্যবসায় সংগঠন ও ব্যবস্থাপনা","ফিন্যান্স, ব্যাংকিং ও বিমা","উৎপাদন ব্যবস্থাপনা ও বিপণন"].includes(sub);
+            chapters.forEach((ch,idx) => {
+                const cd = u.trackerData?.[key]?.[idx];
+                const ic = cd?.done ? '<i class="fas fa-check-circle" style="color:var(--success)"></i>' : '<i class="far fa-circle" style="color:var(--soft)"></i>';
+                const p = cd?.parts || {};
+                const boxes = wide
+                    ? `<div class="mini-check-group"><div class="mini-box ${p.k?'active':''}">১</div><div class="mini-box ${p.kh?'active':''}">২</div></div>`
+                    : `<div class="mini-check-group"><div class="mini-box ${p.k?'active':''}">ক</div><div class="mini-box ${p.kh?'active':''}">খ</div><div class="mini-box ${p.g?'active':''}">গ</div><div class="mini-box ${p.gh?'active':''}">ঘ</div></div>`;
+                dhtml += `<div class="detail-row"><span style="font-weight:600;">${ic} ${ch}</span>${boxes}</div>`;
+            });
+            const subColor = SUBJECT_COLORS[sub] || 'var(--primary)';
+            const item = document.createElement('div'); item.className='summary-item';
+            item.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <h5 style="margin:0; color:${subColor} !important;">${sub} <span style="color:var(--text)">(${paper})</span></h5>
+                    <span style="font-weight:800;color:var(--primary);font-family:'Exo 2',sans-serif;">${perc.toFixed(1)}%</span>
+                </div>
+                <div class="progress-container" style="height:5px;margin:10px 0;"><div class="progress-fill" style="width:${perc}%"></div></div>
+                <div style="font-size:12px;color:var(--soft);text-align:right;">বিস্তারিত দেখতে ক্লিক করুন <i class="fas fa-chevron-down"></i></div>
+                <div class="chapter-detail-box">${dhtml}</div>
+            `;
+            item.onclick = function(){
+                const db2 = this.querySelector('.chapter-detail-box');
+                const ic2 = this.querySelector('.fa-chevron-down,.fa-chevron-up');
+                db2.style.display = db2.style.display==='block' ? 'none' : 'block';
+                if(ic2) ic2.className = db2.style.display==='block' ? 'fas fa-chevron-up' : 'fas fa-chevron-down';
+            };
+            body.appendChild(item);
+        });
+    });
+    document.getElementById('summaryModal').style.display='flex';
+}
+function closeSummary(){ document.getElementById('summaryModal').style.display='none'; }
+
+/* ─── COMMENTS LOGIC (SOLVED REACT PROBLEM USING TRANSACTIONS) ─── */
+function postComment() {
+    if (!isFirebaseAvailable()) { alert("আপনি বর্তমানে অফলাইনে আছেন। ইন্টারনেট সংযোগ চেক করুন।"); return; }
+    if (!currentUser) { alert("অনুগ্রহ করে আগে প্রোফাইল তৈরি করুন।"); return; }
+    const text = document.getElementById('comment-input').value.trim();
+    if (!text) return;
+    
+    const newCommentRef = db.ref('comments').push();
+    newCommentRef.set({
+        uid: currentUser.id,
+        name: currentUser.name,
+        img: currentUser.img,
+        text: text,
+        timestamp: firebase.database.ServerValue.TIMESTAMP,
+        reactions: { like: 0, love: 0, helpful: 0 }
+    }).then(() => {
+        document.getElementById('comment-input').value = '';
+    }).catch(() => alert("কমেন্ট পোস্ট করতে সমস্যা হয়েছে।"));
+}
+
+function renderComments(commentsObj) {
+    const list = document.getElementById('comments-list');
+    list.innerHTML = '';
+    
+    const commentsArr = Object.entries(commentsObj)
+        .map(([key, val]) => ({key, ...val}))
+        .sort((a,b) => b.timestamp - a.timestamp);
+    
+    commentsArr.forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'comment-card';
+        const reacts = c.reactions || { like: 0, love: 0, helpful: 0 };
+        const timeStr = new Date(c.timestamp).toLocaleString();
+        
+        div.innerHTML = `
+            <img src="${c.img}" style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(0,0,0,0.1);">
+            <div style="flex: 1;">
+                <div style="font-weight: 700; font-size: 14px; color: var(--text);">${c.name} <span style="font-size: 11px; color: var(--soft); font-weight: 400; margin-left: 6px;">${timeStr}</span></div>
+                <div style="font-size: 14px; color: var(--text); margin-top: 4px; line-height: 1.5; white-space: pre-wrap;">${c.text}</div>
+                
+                <div style="display: flex; gap: 14px; margin-top: 10px;">
+                    <button class="react-btn" onclick="reactComment('${c.key}', 'like')"><i class="fas fa-thumbs-up"></i> ${reacts.like || 0}</button>
+                    <button class="react-btn" onclick="reactComment('${c.key}', 'love')"><i class="fas fa-heart"></i> ${reacts.love || 0}</button>
+                    <button class="react-btn" onclick="reactComment('${c.key}', 'helpful')"><i class="fas fa-lightbulb"></i> ${reacts.helpful || 0}</button>
+                </div>
+            </div>
+        `;
+        list.appendChild(div);
+    });
+}
+
+function reactComment(commentKey, type) {
+    if (!isFirebaseAvailable()) { alert("অফলাইনে রিয়েক্ট করা সম্ভব নয়!"); return; }
+    db.ref('comments/' + commentKey + '/reactions/' + type).transaction(function(currentValue) {
+        return (currentValue || 0) + 1;
+    });
+}
+
+window.onload = initApp;
+</script>
+</body>
+</html>
